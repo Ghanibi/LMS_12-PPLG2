@@ -65,7 +65,9 @@ func ConnectDatabase() error {
 
 	dsn := dsnConfig.FormatDSN()
 
-	database, err := gorm.Open(mysql.Open(dsn), &gorm.Config{})
+	database, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
+		DisableAutomaticPing: true,
+	})
 	if err != nil {
 		return fmt.Errorf("gagal membuka koneksi database: %w", err)
 	}
