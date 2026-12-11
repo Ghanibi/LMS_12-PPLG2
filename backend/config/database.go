@@ -65,7 +65,10 @@ func ConnectDatabase() error {
 
 	dsn := dsnConfig.FormatDSN()
 
-	database, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
+	database, err := gorm.Open(mysql.New(mysql.Config{
+		DSN:                       dsn,
+		SkipInitializeWithVersion: true,
+	}), &gorm.Config{
 		DisableAutomaticPing: true,
 	})
 	if err != nil {
