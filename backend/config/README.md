@@ -26,6 +26,27 @@ contents (multiline PEM or escaped `\n` line breaks). This avoids relying on the
 local `ca.pem` file, which is not present in the repository. `DB_CA_CERT_PATH`
 remains supported for local development.
 
+## Render backend deployment
+
+The repository root `render.yaml` defines a Go web service in Singapore on
+Render's Free plan. Free web services sleep after 15 minutes without traffic
+and can take about a minute to wake; Render does not recommend them for
+production workloads.
+
+Create the service from the Render Blueprint and set these private environment
+variables in its dashboard:
+
+- `DB_HOST`
+- `DB_USER`
+- `DB_PASSWORD`
+- `DB_CA_CERT`
+- `FRONTEND_URL`
+
+The blueprint sets `DB_PORT=4000`, `DB_NAME=school_management`, `DB_TLS=true`,
+and `RUN_DB_INIT=false`. After deployment, set the frontend's `VITE_API_URL` to
+the Render service URL and redeploy the frontend. Never put database
+credentials in frontend variables or commit them to the repository.
+
 ## Proposed Firestore schema
 
 This is a schema mapping only. No Laragon rows have been read or copied. Keep

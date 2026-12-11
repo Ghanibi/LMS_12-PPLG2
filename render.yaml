@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: lms-api
+    runtime: go
+    plan: free
+    region: singapore
+    rootDir: backend
+    buildCommand: go build -tags netgo -ldflags '-s -w' -o app
+    startCommand: ./app
+    envVars:
+      - key: RUN_DB_INIT
+        value: "false"
+      - key: DB_PORT
+        value: "4000"
+      - key: DB_NAME
+        value: school_management
+      - key: DB_TLS
+        value: "true"
