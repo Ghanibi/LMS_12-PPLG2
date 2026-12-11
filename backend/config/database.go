@@ -40,14 +40,9 @@ func ConnectDatabase() error {
 		strings.HasSuffix(strings.ToLower(host), ".tidbcloud.com")
 
 	if useTLS {
-		caPath := os.Getenv("DB_CA_CERT_PATH")
-		if caPath == "" {
-			return fmt.Errorf("DB_CA_CERT_PATH wajib diisi untuk koneksi TLS TiDB Cloud")
-		}
-
-		caCert, err := os.ReadFile(caPath)
+		caCert, err := databaseCACertificate()
 		if err != nil {
-			return fmt.Errorf("gagal membaca CA certificate: %w", err)
+			return err
 		}
 
 		rootCAs := x509.NewCertPool()
@@ -96,6 +91,24 @@ func ConnectDatabase() error {
 
 	fmt.Println("Database berhasil terhubung dan diverifikasi!")
 	return nil
+}
+
+func databaseCACertificate() ([]byte, error) {
+	caCert := strings.TrimSpace(os.Getenv("DB_CA_CERT"))
+	if caCert != "" {
+		return []byte(strings.ReplaceAll(caCert, `\n`, "\n")), nil
+	}
+
+	caPath := strings.TrimSpace(os.Getenv("DB_CA_CERT_PATH"))
+	if caPath == "" {
+		return nil, fmt.Errorf("DB_CA_CERT or DB_CA_CERT_PATH is required for TLS database connections")
+	}
+
+	caCertBytes, err := os.ReadFile(caPath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read database CA certificate: %w", err)
+	}
+	return caCertBytes, nil
 }
 
 func envOrDefault(key, fallback string) string {

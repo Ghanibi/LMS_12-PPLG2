@@ -22,6 +22,9 @@ import StudentMaterials from './pages/Student/StudentMaterials.tsx';
 import StudentAssignments from './pages/Student/StudentAssignments.tsx';
 import StudentGrades from './pages/Student/StudentGrades.tsx';
 import StudentTimetable from './pages/Student/StudentTimetable.tsx';
+import TeacherAssessments from './pages/Teacher/TeacherAssessments.tsx';
+import StudentAssessments from './pages/Student/StudentAssessments.tsx';
+import StudentAssessmentAttempt from './pages/Student/StudentAssessmentAttempt.tsx';
 import LeadershipLayout from './components/LeadershipLayout.jsx';
 import LeadershipDashboard from './pages/Leadership/LeadershipDashboard.tsx';
 import CurriculumPlan from './pages/Leadership/CurriculumPlan.tsx';
@@ -123,12 +126,16 @@ export default function App() {
         <Route path="/teacher/classroom" element={<ClassroomPage />} />
         <Route path="/teacher/materials" element={<TeacherMaterials />} />
         <Route path="/teacher/assignments" element={<TeacherAssignments />} />
+        <Route path="/teacher/assessments" element={<TeacherAssessments />} />
       </Route>
 
       <Route element={<ProtectedStudentLayout />}>
         <Route path="/student/dashboard" element={<StudentDashboard />} />
         <Route path="/student/materials" element={<StudentMaterials />} />
-        <Route path="/student/assignments" element={<StudentAssignments />} />
+        <Route path="/student/assignments" element={<><StudentAssessments kind="QUIZ" /><StudentAssignments /></>} />
+        <Route path="/student/exams" element={<StudentAssessments kind="EXAM" />} />
+        <Route path="/student/quiz/:id" element={<StudentAssessmentAttempt />} />
+        <Route path="/student/exam/:id" element={<StudentAssessmentAttempt />} />
         <Route path="/student/grades" element={<StudentGrades />} />
         <Route path="/student/timetable" element={<StudentTimetable />} />
         <Route path="/student/classroom" element={<ClassroomPage />} />

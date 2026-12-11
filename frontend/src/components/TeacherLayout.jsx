@@ -4,43 +4,30 @@ import {
   Bell,
   BookOpen,
   ClipboardList,
+  FileQuestion,
   LayoutDashboard,
   LogOut,
   Menu,
   Users,
   X,
 } from 'lucide-react';
+import RoleHeaderControls from './RoleHeaderControls.jsx';
 
 const menuItems = [
   { name: 'Dashboard', path: '/teacher/dashboard', icon: <LayoutDashboard size={18} /> },
   { name: 'Kelas Saya', path: '/teacher/classroom', icon: <Users size={18} /> },
   { name: 'Materi Pembelajaran', path: '/teacher/materials', icon: <BookOpen size={18} /> },
   { name: 'Tugas & Penilaian', path: '/teacher/assignments', icon: <ClipboardList size={18} /> },
+  { name: 'Kuis & Ujian', path: '/teacher/assessments', icon: <FileQuestion size={18} /> },
 ];
-
-function getUser() {
-  try {
-    return JSON.parse(localStorage.getItem('user') || 'null') || {};
-  } catch {
-    return {};
-  }
-}
 
 export default function TeacherLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [isMobileNavOpen, setIsMobileNavOpen] = React.useState(false);
-  const user = getUser();
-  const name = user.Name || user.name || 'Guru';
-  const initials = name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0].toUpperCase())
-    .join('');
-
   const handleLogout = () => {
-    localStorage.clear();
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
     navigate('/login', { replace: true });
   };
 
@@ -93,18 +80,11 @@ export default function TeacherLayout() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="relative z-40 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-gray-100 bg-white px-3 shadow-sm sm:px-6">
+        <header className="role-topbar relative z-40 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-gray-100 bg-white px-3 shadow-sm sm:px-6">
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <button type="button" onClick={() => setIsMobileNavOpen(!isMobileNavOpen)} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-gray-200 bg-white text-[#1C4D8D] md:hidden" aria-label={isMobileNavOpen ? 'Tutup menu' : 'Buka menu'}>
               {isMobileNavOpen ? <X size={19} /> : <Menu size={19} />}
             </button>
-          <div className="w-full max-w-[190px] sm:max-w-xs">
-            <input
-              type="search"
-              placeholder="Cari materi atau tugas..."
-              className="w-full rounded-xl border border-gray-200 bg-gray-50 px-4 py-2 text-xs focus:border-[#1C4D8D] focus:outline-none"
-            />
-          </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-4">
@@ -116,15 +96,7 @@ export default function TeacherLayout() {
             >
               <Bell size={18} />
             </button>
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1C4D8D] text-xs font-bold text-white shadow-sm">
-                {initials || 'GU'}
-              </div>
-              <div className="hidden sm:block">
-                <p className="max-w-36 truncate text-xs font-bold text-gray-800">{name}</p>
-                <p className="max-w-36 truncate text-[10px] font-medium text-gray-400">Guru</p>
-              </div>
-            </div>
+            <RoleHeaderControls roleLabel="Guru" />
           </div>
         </header>
 

@@ -12,6 +12,9 @@ func StudentPortalRoutes(router *gin.Engine) {
 	portal.Use(middleware.RoleMiddleware("STUDENT", "SISWA"))
 	portal.GET("/learning", controllers.GetStudentLearning)
 	portal.POST("/submissions/:assignmentID", controllers.SubmitStudentAssignment)
+	portal.GET("/assessments", controllers.GetStudentAssessments)
+	portal.GET("/assessments/:id", controllers.GetStudentAssessment)
+	portal.POST("/assessments/:id/submit", controllers.SubmitStudentAssessment)
 
 	files := router.Group("/api/student/me/submissions/files")
 	files.Use(middleware.AuthMiddleware())

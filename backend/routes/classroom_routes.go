@@ -16,8 +16,6 @@ func ClassroomRoutes(router *gin.Engine) {
 		group.POST("/:id/announcements", controllers.CreateClassroomAnnouncement)
 		group.GET("/:id/discussions", controllers.GetClassroomDiscussions)
 		group.POST("/:id/discussions", controllers.CreateClassroomDiscussion)
-		group.GET("/:id/attendance", controllers.GetClassroomAttendance)
-		group.POST("/:id/attendance", controllers.SaveClassroomAttendance)
 		group.GET("/:id/events", controllers.GetClassroomEvents)
 		group.POST("/:id/events", controllers.CreateClassroomEvent)
 		group.GET("/:id/notes", controllers.GetHomeroomNotes)

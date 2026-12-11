@@ -1,13 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { Activity, ArrowRight, BookOpen, CalendarDays, ClipboardList, MessageCircle, Megaphone } from 'lucide-react';
+import { ArrowRight, BookOpen, CalendarDays, ClipboardList, MessageCircle, Megaphone } from 'lucide-react';
 import { authHeaders, STUDENT_API, StudentPageState, useStudentLearning } from './useStudentLearning';
 
 export default function StudentDashboard() {
   const { learning, loading, error } = useStudentLearning();
   const [classroom, setClassroom] = useState<any>(null);
-  const [attendance, setAttendance] = useState<any[]>([]);
   const [announcements, setAnnouncements] = useState<any[]>([]);
   const [events, setEvents] = useState<any[]>([]);
   const navigate = useNavigate();
@@ -18,14 +17,12 @@ export default function StudentDashboard() {
         const classes = await axios.get(`${STUDENT_API}/classrooms/mine`, { headers: authHeaders() });
         const room = (classes.data.data || [])[0]; if (!active || !room) return;
         setClassroom(room);
-        const date = new Date(); const localDate = `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
-        const [a, e, p] = await Promise.all([
+        const [a, e] = await Promise.all([
           axios.get(`${STUDENT_API}/classrooms/${room.ID}/announcements`, { headers: authHeaders() }),
           axios.get(`${STUDENT_API}/classrooms/${room.ID}/events`, { headers: authHeaders() }),
-          axios.get(`${STUDENT_API}/classrooms/${room.ID}/attendance?date=${localDate}`, { headers: authHeaders() }),
         ]);
         if (!active) return;
-        setAnnouncements(a.data.data || []); setEvents(e.data.data || []); setAttendance(p.data.data || []);
+        setAnnouncements(a.data.data || []); setEvents(e.data.data || []);
       } catch { /* ClassroomPage explains class-data access in detail. */ }
     };
     load(); return () => { active = false; };
@@ -43,8 +40,8 @@ export default function StudentDashboard() {
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[
       { label: 'Mata Pelajaran', value: learning?.class_subjects?.length || 0, icon: BookOpen, to: '/student/materials' },
       { label: 'Materi Tersedia', value: learning?.materials?.length || 0, icon: BookOpen, to: '/student/materials' },
+      { label: 'Agenda Mendatang', value: events.length, icon: CalendarDays, to: '/student/classroom' },
       { label: 'Tugas Belum Dikumpulkan', value: pending.length, icon: ClipboardList, to: '/student/assignments' },
-      { label: 'Presensi Hari Ini', value: attendance[0]?.status || 'Belum ada', icon: Activity, to: '/student/classroom' },
     ].map(({label,value,icon:Icon,to}, index) => <button key={label} onClick={() => navigate(to)} style={{ animationDelay: `${index*60}ms` }} className="role-item-in flex min-w-0 items-center gap-4 rounded-2xl border border-gray-100 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"><span className="rounded-xl bg-[#EAF1FA] p-3 text-[#1C4D8D]"><Icon size={20}/></span><span className="min-w-0"><span className="block text-xl font-bold text-gray-800">{value}</span><span className="block truncate text-xs text-gray-500">{label}</span></span></button>)}</div>
     <div className="grid gap-5 xl:grid-cols-[1.2fr_0.8fr]">
       <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm"><div className="mb-4 flex items-center justify-between"><div><h2 className="font-bold text-gray-800">Tugas berikutnya</h2><p className="mt-1 text-xs text-gray-400">Yang belum kamu kumpulkan</p></div><button onClick={() => navigate('/student/assignments')} className="text-xs font-semibold text-[#1C4D8D]">Semua tugas</button></div>{upcoming.length ? <div className="space-y-2">{upcoming.map((item:any)=><article key={item.ID} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-gray-50 p-4"><div><h3 className="text-sm font-semibold text-gray-800">{item.Title}</h3><p className="mt-1 text-xs text-gray-500">{item.ClassSubject?.Subject?.Name || 'Mata pelajaran'} · Tenggat {new Date(item.DueDate).toLocaleDateString('id-ID',{dateStyle:'medium'})}</p></div><button onClick={()=>navigate('/student/assignments')} className="rounded-lg bg-[#1C4D8D] px-3 py-2 text-xs font-semibold text-white">Kerjakan</button></article>)}</div>:<p className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-700">Semua tugas sudah dikumpulkan. Pertahankan!</p>}</section>

@@ -26,14 +26,6 @@ interface Discussion {
   Author?: { Name?: string };
 }
 
-interface AttendanceRow {
-  student_id: number;
-  student_name: string;
-  nis: string;
-  status: string;
-  note: string;
-}
-
 interface ClassroomEvent {
   ID: number;
   Title: string;
@@ -56,11 +48,6 @@ function formatDate(value: string) {
   return new Date(value).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 }
 
-function localDateValue() {
-  const date = new Date();
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-
 export default function ClassroomPage() {
   const role = (() => {
     try { return JSON.parse(localStorage.getItem('user') || 'null')?.Role || ''; }
@@ -70,8 +57,6 @@ export default function ClassroomPage() {
   const [classrooms, setClassrooms] = useState<Classroom[]>([]);
   const [activeClassId, setActiveClassId] = useState<number | null>(null);
   const [students, setStudents] = useState<any[]>([]);
-  const [attendance, setAttendance] = useState<AttendanceRow[]>([]);
-  const [attendanceDate, setAttendanceDate] = useState(localDateValue());
   const [classEvents, setClassEvents] = useState<ClassroomEvent[]>([]);
   const [homeroomNotes, setHomeroomNotes] = useState<HomeroomNote[]>([]);
   const [selectedNoteStudent, setSelectedNoteStudent] = useState('');
@@ -111,17 +96,15 @@ export default function ClassroomPage() {
       const requests: Promise<any>[] = [
         axios.get(`${API}/classrooms/${classId}/announcements`, { headers: headers() }),
         axios.get(`${API}/classrooms/${classId}/discussions`, { headers: headers() }),
-        axios.get(`${API}/classrooms/${classId}/attendance?date=${attendanceDate}`, { headers: headers() }),
         axios.get(`${API}/classrooms/${classId}/events`, { headers: headers() }),
       ];
       if (isTeacher) {
         requests.push(axios.get(`${API}/classrooms/${classId}/students`, { headers: headers() }));
         requests.push(axios.get(`${API}/classrooms/${classId}/notes`, { headers: headers() }));
       }
-      const [announcementResponse, discussionResponse, attendanceResponse, eventsResponse, studentsResponse, notesResponse] = await Promise.all(requests);
+      const [announcementResponse, discussionResponse, eventsResponse, studentsResponse, notesResponse] = await Promise.all(requests);
       setAnnouncements(announcementResponse.data.data || []);
       setDiscussions(discussionResponse.data.data || []);
-      setAttendance(attendanceResponse.data.data || []);
       setClassEvents(eventsResponse.data.data || []);
       setStudents(studentsResponse?.data.data || []);
       setHomeroomNotes(notesResponse?.data.data || []);
@@ -130,36 +113,13 @@ export default function ClassroomPage() {
       setAnnouncements([]);
       setDiscussions([]);
       setStudents([]);
-      setAttendance([]);
       setClassEvents([]);
       setHomeroomNotes([]);
     }
   };
 
   useEffect(() => { fetchClassrooms(); }, []);
-  useEffect(() => { if (activeClassId) fetchClassDetails(activeClassId); }, [activeClassId, isTeacher, attendanceDate]);
-
-  const updateAttendance = (studentId: number, field: 'status' | 'note', value: string) => {
-    setAttendance((current) => current.map((row) => row.student_id === studentId ? { ...row, [field]: value } : row));
-  };
-
-  const saveAttendance = async () => {
-    if (!activeClassId || attendance.some((row) => !row.status || row.status === 'Belum diisi')) {
-      setError('Pilih status presensi untuk semua siswa terlebih dahulu.');
-      return;
-    }
-    setSubmitting(true);
-    setError('');
-    try {
-      await axios.post(`${API}/classrooms/${activeClassId}/attendance`, {
-        date: attendanceDate,
-        records: attendance.map(({ student_id, status, note }) => ({ student_id, status, note })),
-      }, { headers: headers() });
-      await fetchClassDetails(activeClassId);
-    } catch (requestError: any) {
-      setError(requestError.response?.data?.error || 'Presensi gagal disimpan.');
-    } finally { setSubmitting(false); }
-  };
+  useEffect(() => { if (activeClassId) fetchClassDetails(activeClassId); }, [activeClassId, isTeacher]);
 
   const createClassEvent = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -271,24 +231,7 @@ export default function ClassroomPage() {
         <div className="mb-4 flex items-center gap-2"><Users size={18} className="text-[#1C4D8D]" /><h2 className="font-bold text-gray-800">Daftar Siswa</h2><span className="rounded-full bg-[#EAF1FA] px-2 py-0.5 text-xs font-semibold text-[#1C4D8D]">{students.length}</span></div>
         {students.length ? <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{students.map((student) => <div key={student.ID || student.id} className="rounded-xl bg-gray-50 px-3 py-2.5 text-sm text-gray-700">{student.Name || student.User?.Name || student.user?.Name || 'Siswa'}<span className="ml-2 text-xs text-gray-400">{student.NIS || student.nis || ''}</span></div>)}</div> : <p className="text-sm text-gray-400">Belum ada siswa di kelas ini.</p>}
       </section>}
-
-      <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="font-bold text-gray-800">Presensi Kelas</h2><p className="mt-1 text-xs text-gray-400">Catat kehadiran harian siswa.</p></div>
-          <input type="date" value={attendanceDate} onChange={(event) => setAttendanceDate(event.target.value)} className="rounded-lg border border-gray-200 px-3 py-2 text-sm" />
-        </div>
-        {isTeacher ? <>
-          {attendance.length ? <div className="space-y-2">{attendance.map((row) => <div key={row.student_id} className="grid gap-2 rounded-xl bg-gray-50 p-3 sm:grid-cols-[1fr_150px_1fr] sm:items-center">
-            <div><p className="text-sm font-semibold text-gray-700">{row.student_name}</p><p className="text-xs text-gray-400">NIS {row.nis}</p></div>
-            <select value={row.status === 'Belum diisi' ? '' : row.status} onChange={(event) => updateAttendance(row.student_id, 'status', event.target.value)} className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm">
-              <option value="">Pilih status</option><option>Hadir</option><option>Izin</option><option>Sakit</option><option>Alpa</option>
-            </select>
-            <input value={row.note || ''} onChange={(event) => updateAttendance(row.student_id, 'note', event.target.value)} placeholder="Catatan (opsional)" className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm" />
-          </div>)}</div> : <p className="text-sm text-gray-400">Belum ada siswa di kelas untuk dicatat.</p>}
-          {attendance.length > 0 && <button type="button" disabled={submitting} onClick={saveAttendance} className="mt-4 rounded-xl bg-[#1C4D8D] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">Simpan Presensi</button>}
-        </> : attendance.map((row) => <div key={row.student_id} className="flex items-center justify-between rounded-xl bg-gray-50 p-4"><span className="text-sm font-medium text-gray-600">Status kehadiranmu</span><span className={`rounded-full px-3 py-1 text-sm font-semibold ${row.status === 'Hadir' ? 'bg-green-50 text-green-700' : row.status === 'Belum diisi' ? 'bg-gray-100 text-gray-500' : 'bg-amber-50 text-amber-700'}`}>{row.status}</span>{row.note && <span className="ml-3 text-xs text-gray-500">{row.note}</span>}</div>)}
-      </section>
-
+`n
       <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
         <div className="mb-4 flex items-center gap-2"><CalendarDays size={18} className="text-[#1C4D8D]" /><h2 className="font-bold text-gray-800">Agenda Kelas</h2></div>
         {isTeacher && <form onSubmit={createClassEvent} className="mb-5 grid gap-3 rounded-xl bg-gray-50 p-4 sm:grid-cols-2">

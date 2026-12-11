@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"log"
 	"os"
 	"sync/atomic"
@@ -24,7 +25,7 @@ func main() {
 
 	router.Use(cors.New(cors.Config{
 		AllowOrigins:     []string{envOrDefault("FRONTEND_URL", "http://localhost:5173")},
-		AllowMethods:     []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
+		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},
 		AllowCredentials: true,
 	}))
@@ -63,6 +64,7 @@ func main() {
 	routes.SubjectRoutes(router)
 	routes.MaterialRoutes(router)
 	routes.AssignmentRoutes(router)
+	routes.AssessmentRoutes(router)
 	routes.SubmissionRoutes(router)
 	routes.AnnouncementRoutes(router)
 	routes.ClassroomRoutes(router)
@@ -88,6 +90,25 @@ func initializeDatabase(runMigrationsAndSeeds bool) {
 	}
 	databaseStatus.Store("database_connected")
 
+	firestoreEnabled, err := config.FirestoreEnabled()
+	if err != nil {
+		databaseStatus.Store("firestore_configuration_failed")
+		log.Printf("Konfigurasi Firestore tidak valid: %v", err)
+		return
+	}
+	if firestoreEnabled {
+		databaseStatus.Store("connecting_to_firestore")
+		log.Println("Menghubungkan ke Firestore...")
+		if err := config.ConnectFirestore(context.Background()); err != nil {
+			databaseStatus.Store("firestore_connection_failed")
+			log.Printf("Gagal terhubung ke Firestore: %v", err)
+			return
+		}
+		log.Println("Firestore berhasil terhubung dan diverifikasi.")
+	} else {
+		log.Println("FIRESTORE_ENABLED bukan true; koneksi Firestore dilewati. Backend masih menggunakan SQL.")
+	}
+
 	if runMigrationsAndSeeds {
 		databaseStatus.Store("running_migrations")
 		log.Println("Menjalankan AutoMigrate...")
@@ -107,6 +128,8 @@ func initializeDatabase(runMigrationsAndSeeds bool) {
 			&models.Exam{},
 			&models.ExamQuestion{},
 			&models.ExamAnswer{},
+			&models.ExamAttempt{},
+			&models.ExamResponse{},
 			&models.Grade{},
 			&models.Announcement{},
 			&models.ClassDiscussion{},

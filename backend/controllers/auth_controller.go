@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"school-management/config"
 	"school-management/models"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -66,10 +67,11 @@ func Login(c *gin.Context) {
 		"token":   tokenString,
 		// Menggunakan format yang konsisten untuk data user
 		"user": gin.H{
-			"ID":    user.ID,
-			"Name":  user.Name,
-			"Email": user.Email,
-			"Role":  user.Role,
+			"ID":           user.ID,
+			"Name":         user.Name,
+			"Email":        user.Email,
+			"Role":         user.Role,
+			"ProfilePhoto": user.ProfilePhoto,
 		},
 	})
 }
@@ -120,17 +122,56 @@ func ChangePassword(c *gin.Context) {
 // Fungsi ini untuk mengambil data user yang sedang login dari context.
 // Data ini didapatkan dari token JWT yang sudah divalidasi oleh middleware.
 func GetMe(c *gin.Context) {
-	// Ambil data user dari context yang sudah di-set oleh middleware
-	userID, _ := c.Get("user_id")
-	name, _ := c.Get("name")
-	email, _ := c.Get("email")
-	role, _ := c.Get("role")
+	var user models.User
+	if err := config.DB.First(&user, currentUserID(c)).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Akun tidak ditemukan"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"user": gin.H{"id": user.ID, "name": user.Name, "email": user.Email, "role": user.Role, "profile_photo": user.ProfilePhoto}})
+}
 
-	// Kirim data sebagai response
-	c.JSON(http.StatusOK, gin.H{
-		"user_id": userID,
-		"name":    name,
-		"email":   email,
-		"role":    role,
-	})
+type UpdateProfileInput struct {
+	Name         string  `json:"name" binding:"required,min=2,max=100"`
+	Email        string  `json:"email" binding:"required,email,max=150"`
+	ProfilePhoto *string `json:"profile_photo"`
+}
+
+func UpdateProfile(c *gin.Context) {
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 2<<20)
+	var input UpdateProfileInput
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Nama dan email wajib diisi dengan format yang valid"})
+		return
+	}
+	userID := currentUserID(c)
+	var user models.User
+	if err := config.DB.First(&user, userID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Akun tidak ditemukan"})
+		return
+	}
+	input.Name = strings.TrimSpace(input.Name)
+	input.Email = strings.TrimSpace(input.Email)
+	if emailTakenByOther(input.Email, user.ID) {
+		c.JSON(http.StatusConflict, gin.H{"error": "Email sudah digunakan akun lain"})
+		return
+	}
+	if input.ProfilePhoto != nil {
+		photo := strings.TrimSpace(*input.ProfilePhoto)
+		if len(photo) > 1_600_000 {
+			c.JSON(http.StatusRequestEntityTooLarge, gin.H{"error": "Ukuran foto terlalu besar. Maksimal 1 MB."})
+			return
+		}
+		if photo != "" && !(strings.HasPrefix(photo, "data:image/jpeg;base64,") || strings.HasPrefix(photo, "data:image/png;base64,") || strings.HasPrefix(photo, "data:image/webp;base64,")) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Foto harus berformat JPG, PNG, atau WebP"})
+			return
+		}
+		user.ProfilePhoto = photo
+	}
+	user.Name = input.Name
+	user.Email = input.Email
+	if err := config.DB.Save(&user).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Profil gagal disimpan"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Profil berhasil diperbarui", "user": gin.H{"id": user.ID, "name": user.Name, "email": user.Email, "role": user.Role, "profile_photo": user.ProfilePhoto}})
 }

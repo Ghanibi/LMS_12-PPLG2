@@ -13,6 +13,7 @@ func AuthRoutes(router *gin.Engine) {
 	{
 		auth.POST("/login", controllers.Login)
 		auth.GET("/me", middleware.AuthMiddleware(), controllers.GetMe)
+		auth.PUT("/profile", middleware.AuthMiddleware(), controllers.UpdateProfile)
 		auth.POST("/change-password", middleware.AuthMiddleware(), controllers.ChangePassword)
 	}
 }

@@ -30,27 +30,6 @@ func GetLeadershipOverview(c *gin.Context) {
 	}
 
 	now := time.Now()
-	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location())
-	monthEnd := monthStart.AddDate(0, 1, 0)
-	var attendanceRows []struct {
-		Status string
-		Count  int64
-	}
-	if err := config.DB.Model(&models.ClassAttendance{}).Select("status, COUNT(*) as count").Where("date >= ? AND date < ?", monthStart, monthEnd).Group("status").Scan(&attendanceRows).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengambil ringkasan presensi"})
-		return
-	}
-	attendanceSummary := map[string]int64{"Hadir": 0, "Izin": 0, "Sakit": 0, "Alpa": 0}
-	var recorded int64
-	for _, row := range attendanceRows {
-		attendanceSummary[row.Status] = row.Count
-		recorded += row.Count
-	}
-	presentRate := 0.0
-	if recorded > 0 {
-		presentRate = float64(attendanceSummary["Hadir"]) * 100 / float64(recorded)
-	}
-
 	var classes []models.Class
 	if err := config.DB.Preload("EducationLevel").Preload("HomeroomTeacher").Preload("HomeroomTeacher.User").Find(&classes).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengambil ringkasan kelas"})
@@ -114,8 +93,8 @@ func GetLeadershipOverview(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"data": gin.H{
-		"stats":      gin.H{"students": studentCount, "teachers": teacherCount, "classes": classCount, "subjects": subjectCount, "materials": materialCount, "assignments": assignmentCount, "submissions": submissionCount, "pending_reviews": pendingCount, "attendance_rate": presentRate, "attendance_recorded": recorded},
-		"attendance": attendanceSummary, "classes": classRows, "class_subjects": classSubjects, "teacher_assignments": teachingAssignments,
+		"stats":   gin.H{"students": studentCount, "teachers": teacherCount, "classes": classCount, "subjects": subjectCount, "materials": materialCount, "assignments": assignmentCount, "submissions": submissionCount, "pending_reviews": pendingCount},
+		"classes": classRows, "class_subjects": classSubjects, "teacher_assignments": teachingAssignments,
 		"materials": materials, "assignments": assignments, "academic_events": schoolEvents, "class_events": classEvents, "announcements": announcements,
 	}})
 }

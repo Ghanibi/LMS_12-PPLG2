@@ -2,12 +2,11 @@ import React, { useState } from 'react';
 import axios from 'axios';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { Bell, User, LogOut, LayoutDashboard, Users, GraduationCap, BookOpen, Layers, Calendar, Megaphone, Menu, X, KeyRound } from 'lucide-react';
+import RoleHeaderControls from './RoleHeaderControls.jsx';
 
 export default function AdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
-  const [showProfileMenu, setShowProfileMenu] = useState(false);
-  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
   const [passwordError, setPasswordError] = useState('');
@@ -16,12 +15,6 @@ export default function AdminLayout() {
   let currentUser = {};
   try { currentUser = JSON.parse(localStorage.getItem('user') || 'null') || {}; } catch { currentUser = {}; }
   const isSuperAdmin = String(currentUser.Role || '').toUpperCase() === 'SUPER_ADMIN';
-  const initials = String(currentUser.Name || 'Admin').split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join('');
-  const [profileData, setProfileData] = useState({
-    name: currentUser.Name || 'Administrator',
-    email: currentUser.Email || 'admin@sias.edu',
-    role: isSuperAdmin ? 'Super Administrator' : 'Administrator'
-  });
 
   const menuItems = [
     { name: 'Dashboard', path: isSuperAdmin ? '/super-admin/dashboard' : '/admin/dashboard', icon: <LayoutDashboard size={18} /> },
@@ -36,12 +29,6 @@ export default function AdminLayout() {
       ? [{ name: 'Manajemen Admin', path: '/super-admin/accounts', icon: <Users size={18} /> }]
       : [{ name: 'Aktifkan Super Admin', path: '/admin/super-admin', icon: <User size={18} /> }]),
   ];
-
-  const handleUpdateProfile = (e) => {
-    e.preventDefault();
-    alert('Profil berhasil diperbarui!');
-    setIsProfileModalOpen(false);
-  };
 
   const handleChangePassword = async (event) => {
     event.preventDefault();
@@ -93,7 +80,7 @@ export default function AdminLayout() {
         </div>
         <div className="p-4 border-t border-white/10">
           <button 
-            onClick={() => { localStorage.clear(); navigate('/login'); }}
+            onClick={() => { localStorage.removeItem('token'); localStorage.removeItem('user'); navigate('/login'); }}
             className="w-full flex items-center gap-3 px-4 py-3 text-red-400 hover:bg-red-500/10 rounded-xl text-xs font-medium transition"
           >
             <LogOut size={18} /> Logout
@@ -104,20 +91,11 @@ export default function AdminLayout() {
       {/* Main Content Container */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Header Bar */}
-        <header className="relative z-40 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-gray-100 bg-white px-3 shadow-xs sm:px-6">
+        <header className="role-topbar relative z-40 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-gray-100 bg-white px-3 shadow-xs sm:px-6">
           <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <button type="button" onClick={() => setIsMobileNavOpen(!isMobileNavOpen)} className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-gray-200 bg-white text-[#1C4D8D] md:hidden" aria-label={isMobileNavOpen ? 'Tutup menu' : 'Buka menu'}>
               {isMobileNavOpen ? <X size={19} /> : <Menu size={19} />}
             </button>
-          <div className="relative w-full max-w-[190px] sm:max-w-xs lg:max-w-80">
-            <input 
-              type="text" 
-              name="global_search"
-              id="global_search"
-              placeholder="Cari data, siswa, atau materi..." 
-              className="w-full pl-4 pr-4 py-1.5 bg-gray-50 border border-gray-200 rounded-xl text-xs focus:outline-none focus:border-[#1C4D8D]"
-            />
-          </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-4">
@@ -133,48 +111,7 @@ export default function AdminLayout() {
               </button>
             </div>
 
-            {/* Dropdown Profil Pengguna */}
-            <div className="relative">
-              <button 
-                onClick={() => setShowProfileMenu(!showProfileMenu)}
-                className="flex items-center gap-3 p-1.5 rounded-xl hover:bg-gray-50 transition text-left"
-              >
-                <div className="w-9 h-9 rounded-xl bg-[#1C4D8D] text-white flex items-center justify-center font-bold text-xs shadow-sm">
-                  {initials || 'AD'}
-                </div>
-                <div className="hidden sm:block">
-                  <p className="text-xs font-bold text-gray-800">{profileData.name}</p>
-                  <p className="text-[10px] text-gray-400 font-medium">{profileData.role}</p>
-                </div>
-              </button>
-
-              {showProfileMenu && (
-                <div className="absolute right-0 mt-2 w-56 bg-white rounded-2xl shadow-xl border border-gray-100 py-2 text-xs text-gray-700">
-                  <div className="px-4 py-2 border-b border-gray-100">
-                    <p className="font-bold text-gray-800">{profileData.name}</p>
-                    <p className="text-[10px] text-gray-400">{profileData.email}</p>
-                  </div>
-                  <button 
-                    onClick={() => { setShowProfileMenu(false); setIsProfileModalOpen(true); }}
-                    className="w-full px-4 py-2.5 flex items-center gap-2.5 hover:bg-gray-50 text-gray-600 transition"
-                  >
-                    <User size={14} /> Atur Profil & Foto
-                  </button>
-                  <button
-                    onClick={() => { setShowProfileMenu(false); setPasswordError(''); setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' }); setIsPasswordModalOpen(true); }}
-                    className="w-full px-4 py-2.5 flex items-center gap-2.5 hover:bg-gray-50 text-gray-600 transition"
-                  >
-                    <KeyRound size={14} /> Ganti Password
-                  </button>
-                  <button 
-                    onClick={() => { setShowProfileMenu(false); localStorage.clear(); navigate('/login'); }}
-                    className="w-full px-4 py-2.5 flex items-center gap-2.5 hover:bg-red-50 text-red-500 transition font-medium border-t border-gray-100 mt-1"
-                  >
-                    <LogOut size={14} /> Keluar Aplikasi
-                  </button>
-                </div>
-              )}
-            </div>
+            <RoleHeaderControls roleLabel={isSuperAdmin ? 'Super Administrator' : 'Administrator'} extraActions={[{ label: 'Ganti Password', icon: KeyRound, onClick: () => { setPasswordError(''); setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' }); setIsPasswordModalOpen(true); } }]} />
           </div>
         </header>
 
@@ -187,7 +124,7 @@ export default function AdminLayout() {
                 {menuItems.map((item) => <button key={item.path} type="button" onClick={() => { setIsMobileNavOpen(false); navigate(item.path); }} className={`flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-xs font-medium transition ${location.pathname === item.path ? 'bg-[#1C4D8D] text-white' : 'text-gray-300 hover:bg-white/5'}`}>{item.icon}{item.name}</button>)}
               </nav>
             </div>
-            <button type="button" onClick={() => { localStorage.clear(); navigate('/login'); }} className="m-3 flex items-center gap-3 rounded-xl px-4 py-3 text-xs font-medium text-red-300 hover:bg-red-500/10"><LogOut size={18} /> Logout</button>
+            <button type="button" onClick={() => { localStorage.removeItem('token'); localStorage.removeItem('user'); navigate('/login'); }} className="m-3 flex items-center gap-3 rounded-xl px-4 py-3 text-xs font-medium text-red-300 hover:bg-red-500/10"><LogOut size={18} /> Logout</button>
           </aside>
         </>}
 
@@ -197,55 +134,6 @@ export default function AdminLayout() {
         </main>
       </div>
 
-      {/* Modal Pengaturan Profil */}
-      {isProfileModalOpen && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
-          <div className="bg-white w-full max-w-md rounded-2xl shadow-xl p-6 space-y-4">
-            <h4 className="font-bold text-gray-800 text-base">Atur Profil Akun Pribadi</h4>
-            <form onSubmit={handleUpdateProfile} className="space-y-4 text-xs">
-              <div>
-                <label className="font-semibold block mb-1 text-gray-600">Nama Lengkap</label>
-                <input 
-                  type="text" 
-                  name="modal_name"
-                  id="modal_name"
-                  value={profileData.name} 
-                  onChange={(e) => setProfileData({...profileData, name: e.target.value})}
-                  className="w-full px-3.5 py-2 border border-gray-200 rounded-xl focus:outline-none focus:border-[#1C4D8D]"
-                  required
-                />
-              </div>
-              <div>
-                <label className="font-semibold block mb-1 text-gray-600">Alamat Email</label>
-                <input 
-                  type="email" 
-                  name="modal_email"
-                  id="modal_email"
-                  value={profileData.email} 
-                  onChange={(e) => setProfileData({...profileData, email: e.target.value})}
-                  className="w-full px-3.5 py-2 border border-gray-200 rounded-xl focus:outline-none focus:border-[#1C4D8D]"
-                  required
-                />
-              </div>
-              <div className="flex justify-end gap-3 pt-2">
-                <button 
-                  type="button" 
-                  onClick={() => setIsProfileModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-gray-100 text-gray-600 font-semibold"
-                >
-                  Batal
-                </button>
-                <button 
-                  type="submit"
-                  className="px-5 py-2 rounded-xl bg-[#1C4D8D] text-white font-semibold shadow-sm"
-                >
-                  Simpan Perubahan
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
       {isPasswordModalOpen && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
           <section role="dialog" aria-modal="true" aria-labelledby="change-password-title" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
