@@ -29,7 +29,7 @@ func emailTakenByOther(email string, exceptUserID uint) bool {
 
 func nipTakenByOther(nip string, exceptTeacherID uint) bool {
 	var count int64
-	q := config.DB.Model(&models.Teacher{}).Where("nip = ?", nip)
+	q := config.DB.Model(&models.Teacher{}).Where("n_ip = ?", nip)
 	if exceptTeacherID != 0 {
 		q = q.Where("id <> ?", exceptTeacherID)
 	}
