@@ -125,8 +125,8 @@ html:not(.dark) [class*="text-[#51729a]"] { color: #80644f !important; }
 .login-back { color: #624a38; background: rgb(255 255 255 / 82%); box-shadow: 0 3px 12px rgb(51 36 23 / 8%); }
 .login-photo-shade { background: linear-gradient(180deg, rgb(31 21 12 / 3%) 25%, rgb(31 21 12 / 76%) 100%); }
 .login-photo-credit { display: inline-flex; }
-.theme-mode-button { border-color: rgb(118 91 72 / 24%); background: #F3E4C9; color: #624a38; }
-.theme-mode-button:hover { background: #BFA28C; }
+.landing-theme-toggle { border-color: rgb(118 91 72 / 30%); background: #F3E4C9; color: #624a38; box-shadow: 0 2px 7px rgb(65 45 21 / 10%); }
+.landing-theme-toggle:hover { background: #BFA28C; }
 html.dark .login-page { background: radial-gradient(ellipse at 8% 10%, rgb(65 45 21 / 60%), transparent 35%), #1F150C; color: #f5eee8; }
 html.dark .login-card, html.dark .login-form-panel { background: #2a1e13; }
 html.dark .login-muted { color: #c1aa94; }
@@ -138,8 +138,8 @@ html.dark .login-submit { background: #412D15; }
 html.dark .login-submit:hover { background: #553b1c; }
 html.dark .login-security { background: #332416; border-color: #59432e; color: #d2b89e; }
 html.dark .login-back { color: #eadbce; background: #2a1e13; }
-html.dark .theme-mode-button { border-color: #594020; background: #1F150C; color: #BFA28C; }
-html.dark .theme-mode-button:hover { background: #412D15; }
+html.dark .landing-theme-toggle { border-color: #594020; background: #1F150C; color: #BFA28C; }
+html.dark .landing-theme-toggle:hover { background: #412D15; }
 html.dark [class*="hover:bg-[#BFA28C]"]:hover, html.dark .group:hover [class*="group-hover:bg-[#BFA28C]"] { background-color: #412D15 !important; }
 html.dark [class*="focus-within:bg-[#BFA28C]"]:focus-within { background-color: #412D15 !important; }
 html.dark .group:hover [class*="group-hover:bg-[#A98B76]"] { background-color: #412D15 !important; }

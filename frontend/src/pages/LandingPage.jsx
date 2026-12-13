@@ -4,7 +4,7 @@ import {
   ArrowDown, ArrowRight, ArrowUpRight, BookOpen, CalendarDays,
   Camera, Check, CheckCircle2, Clock3, Database, GraduationCap,
   LayoutDashboard, MapPin, Megaphone, Menu, MessageCircle, Phone,
-  ShieldCheck, Sparkles, Users, X, Globe,
+  ShieldCheck, Sparkles, Users, X, Globe, Moon, Sun,
 } from 'lucide-react';
 
 const audiences = [
@@ -42,7 +42,13 @@ const steps = [
 export default function LandingPage() {
   const [activeAudience, setActiveAudience] = useState(audiences[0]);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [darkMode, setDarkMode] = useState(() => localStorage.getItem('sias-theme') === 'dark');
   const ActiveIcon = activeAudience.icon;
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+    localStorage.setItem('sias-theme', darkMode ? 'dark' : 'light');
+  }, [darkMode]);
 
   useEffect(() => {
     const elements = document.querySelectorAll('[data-reveal]');
@@ -77,6 +83,9 @@ export default function LandingPage() {
         </nav>
 
         <div className="flex items-center gap-2">
+          <button type="button" onClick={() => setDarkMode((value) => !value)} title={darkMode ? 'Pakai tema terang' : 'Pakai tema gelap'} aria-label={darkMode ? 'Pakai tema terang' : 'Pakai tema gelap'} aria-pressed={darkMode} className="landing-theme-toggle grid h-10 w-10 shrink-0 place-items-center rounded-full border transition">
+            {darkMode ? <Sun size={17}/> : <Moon size={17}/>}
+          </button>
           <Link to="/login" className="group inline-flex items-center gap-2 rounded-full bg-[#1C4D8D] px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-900/15 transition hover:-translate-y-0.5 hover:bg-[#153d72]">
             Login <ArrowUpRight size={16} className="transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
           </Link>
