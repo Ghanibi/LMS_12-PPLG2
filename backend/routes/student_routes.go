@@ -8,10 +8,11 @@ import (
 
 func StudentRoutes(router *gin.Engine) {
 	studentGroup := router.Group("/api/students")
-	
+
 	studentGroup.Use(middleware.AuthMiddleware())
 	studentGroup.Use(middleware.RoleMiddleware("ADMIN"))
 	{
+		studentGroup.POST("/import", controllers.ImportStudentsCSV)
 		studentGroup.GET("", controllers.GetStudents)
 		studentGroup.GET("/:id", controllers.GetStudentByID)
 		studentGroup.POST("", controllers.CreateStudent)

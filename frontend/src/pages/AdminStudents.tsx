@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Users, Plus, Search, Trash2, Edit, X, Eye, EyeOff } from 'lucide-react';
+import { Users, Plus, Search, Trash2, Edit, X, Eye, EyeOff, Upload, FileSpreadsheet } from 'lucide-react';
 import FileDropzone from '../components/FileDropzone';
 import { responseRecordId, uploadAttachments } from '../lib/attachments';
 
@@ -10,6 +10,9 @@ export default function AdminStudents() {
   const [search, setSearch] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
   const [showPassword, setShowPassword] = useState<boolean>(false);
+  const [importing, setImporting] = useState<boolean>(false);
+  const [importMessage, setImportMessage] = useState<string>('');
+  const [draggingCSV, setDraggingCSV] = useState<boolean>(false);
 
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [isEditMode, setIsEditMode] = useState<boolean>(false);
@@ -50,6 +53,32 @@ export default function AdminStudents() {
     fetchStudents();
     fetchClasses();
   }, []);
+
+  const importStudents = async (file?: File) => {
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith('.csv')) {
+      setImportMessage('Pilih file dengan format .csv.');
+      return;
+    }
+    setImporting(true);
+    setImportMessage('');
+    const body = new FormData();
+    body.append('file', file);
+    try {
+      const token = localStorage.getItem('token');
+      const response = await axios.post('/api/students/import', body, { headers: { Authorization: `Bearer ${token}` } });
+      setImportMessage(response.data.message || 'Data siswa berhasil diimpor.');
+      await fetchStudents();
+    } catch (error: any) {
+      const status = error.response?.status;
+      const message = error.response?.data?.error;
+      if (!error.response) setImportMessage('Backend SIAS tidak tersambung. Pastikan layanan API aktif, lalu coba impor lagi.');
+      else if (status === 404) setImportMessage('Endpoint impor belum tersedia di backend. Restart backend dengan versi kode terbaru, lalu coba lagi.');
+      else setImportMessage(message || `Impor gagal (HTTP ${status || 'tidak diketahui'}). Periksa format CSV.`);
+    } finally {
+      setImporting(false);
+    }
+  };
 
   const handleOpenAdd = () => {
     fetchClasses();
@@ -149,12 +178,25 @@ export default function AdminStudents() {
           <h3 className="text-xl font-bold text-gray-800">Manajemen Siswa</h3>
           <p className="text-xs text-gray-400 mt-0.5">Kelola data seluruh siswa terdaftar di sekolah (TypeScript).</p>
         </div>
-        <button 
-          onClick={handleOpenAdd}
-          className="bg-[#1C4D8D] hover:bg-[#1C4D8D]/90 text-white px-4 py-2 rounded-xl text-sm font-medium flex items-center gap-2 transition shadow-sm"
-        >
-          <Plus size={18} /> Tambah Siswa
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => document.getElementById('student-csv-upload')?.click()} disabled={importing} className="flex shrink-0 items-center gap-2 rounded-xl border border-[#1C4D8D] bg-white px-4 py-2 text-sm font-medium text-[#1C4D8D] shadow-sm transition hover:bg-blue-50 disabled:opacity-50">
+            <Upload size={17} /> {importing ? 'Mengimpor...' : 'Import CSV'}
+          </button>
+          <input id="student-csv-upload" type="file" accept=".csv,text/csv" className="hidden" onChange={(event) => { void importStudents(event.target.files?.[0]); event.currentTarget.value = ''; }} />
+          <button onClick={handleOpenAdd} className="bg-[#1C4D8D] hover:bg-[#1C4D8D]/90 text-white px-4 py-2 rounded-xl text-sm font-medium flex items-center gap-2 transition shadow-sm">
+            <Plus size={18} /> Tambah Siswa
+          </button>
+        </div>
+      </div>
+
+      <div onDragOver={(event) => { event.preventDefault(); setDraggingCSV(true); }} onDragLeave={() => setDraggingCSV(false)} onDrop={(event) => { event.preventDefault(); setDraggingCSV(false); void importStudents(event.dataTransfer.files?.[0]); }} className={`rounded-2xl border-2 border-dashed p-4 transition ${draggingCSV ? 'border-[#1C4D8D] bg-blue-50' : 'border-gray-200 bg-white'}`}>
+        <div className="flex items-start gap-3">
+          <span className="rounded-xl bg-blue-50 p-2 text-[#1C4D8D]"><FileSpreadsheet size={18} /></span>
+          <div className="min-w-0 flex-1"><p className="text-sm font-semibold text-gray-700">Import data siswa dari CSV</p><p className="mt-1 text-xs leading-5 text-gray-500">Drop file CSV di sini atau klik Import CSV. Maksimal 500 siswa per file; seluruh data diperiksa dahulu dan akan dibatalkan semua jika ada baris bermasalah. Isi kelas dengan nama yang terdaftar, password minimal 6 karakter, dan jenis kelamin Laki-laki atau Perempuan.</p>
+            <a href="/templates/format_import_siswa.csv" download className="mt-1 inline-block text-xs font-semibold text-[#1C4D8D] hover:underline">Unduh format CSV kosong</a>
+            {importMessage && <p role="status" className={`mt-2 text-xs font-semibold ${['gagal','tidak','duplikat','sudah','wajib','maksimal','harus','dibatalkan','bentrok','invalid','tidak ditemukan'].some((word) => importMessage.toLowerCase().includes(word)) ? 'text-red-600' : 'text-emerald-700'}`}>{importMessage}</p>}
+          </div>
+        </div>
       </div>
 
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden flex flex-col">

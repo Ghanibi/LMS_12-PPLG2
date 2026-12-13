@@ -116,7 +116,9 @@ export default function RoleHeaderControls({ roleLabel, extraActions = [] }) {
   };
 
   return <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-    <button type="button" onClick={() => setDarkMode((value) => !value)} title={darkMode ? 'Pakai tema terang' : 'Pakai tema gelap'} aria-label={darkMode ? 'Pakai tema terang' : 'Pakai tema gelap'} className="grid h-10 w-10 place-items-center rounded-xl border border-gray-200 bg-white text-[#1C4D8D] transition hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-800 dark:text-blue-200 dark:hover:bg-slate-700">{darkMode ? <Sun size={18}/> : <Moon size={18}/>}</button>
+    <button type="button" onClick={() => setDarkMode((value) => !value)} title={darkMode ? 'Pakai tema terang' : 'Pakai tema gelap'} aria-label={darkMode ? 'Pakai tema terang' : 'Pakai tema gelap'} aria-pressed={darkMode} className="theme-mode-button flex h-10 items-center justify-center gap-2 rounded-xl border px-2.5 text-xs font-semibold transition sm:px-3">
+      {darkMode ? <Sun size={17}/> : <Moon size={17}/>}<span className="hidden sm:inline">{darkMode ? 'Mode terang' : 'Mode gelap'}</span>
+    </button>
     <div className="relative">
       <button type="button" onClick={() => setMenuOpen((value) => !value)} aria-expanded={menuOpen} className="flex items-center gap-2 rounded-xl p-1.5 text-left transition hover:bg-gray-50 dark:hover:bg-slate-800 sm:gap-3">
         <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#1C4D8D] text-xs font-bold text-white shadow-sm">{user.ProfilePhoto ? <img src={user.ProfilePhoto} alt="" className="h-full w-full object-cover"/> : initials(user.Name)}</span>
