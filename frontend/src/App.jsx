@@ -31,7 +31,6 @@ import CurriculumPlan from './pages/Leadership/CurriculumPlan.tsx';
 import CurriculumLearning from './pages/Leadership/CurriculumLearning.tsx';
 import LeadershipCalendar from './pages/Leadership/LeadershipCalendar.tsx';
 import PrincipalClasses from './pages/Leadership/PrincipalClasses.tsx';
-import AdminSuperAdminBootstrap from './pages/AdminSuperAdminBootstrap.tsx';
 import SuperAdminAccounts from './pages/SuperAdminAccounts.tsx';
 
 function getSession() {
@@ -51,11 +50,6 @@ function ProtectedAdminLayout() {
   const { token, role } = getSession();
   if (!token || (role !== 'ADMIN' && role !== 'SUPER_ADMIN')) return <Navigate to="/login" replace />;
   return <AdminLayout />;
-}
-
-function AdminOnly({ children }) {
-  const { role } = getSession();
-  return role === 'ADMIN' ? children : <Navigate to="/super-admin/dashboard" replace />;
 }
 
 function SuperAdminOnly({ children }) {
@@ -112,7 +106,6 @@ export default function App() {
         <Route path="/admin/students" element={<AdminStudents />} />
         <Route path="/admin/teachers" element={<AdminTeachers />} />
         <Route path="/admin/leadership-accounts" element={<AdminLeadershipAccounts />} />
-        <Route path="/admin/super-admin" element={<AdminOnly><AdminSuperAdminBootstrap /></AdminOnly>} />
         <Route path="/admin/subjects" element={<AdminSubjects />} />
         <Route path="/admin/classes" element={<AdminClasses />} />
         <Route path="/admin/calendar" element={<AdminCalendar />} />

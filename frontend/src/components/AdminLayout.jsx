@@ -25,9 +25,7 @@ export default function AdminLayout() {
     { name: 'Manajemen Kelas', path: '/admin/classes', icon: <Layers size={18} /> },
     { name: 'Kalender', path: '/admin/calendar', icon: <Calendar size={18} /> },
     { name: 'Pengumuman', path: '/admin/announcements', icon: <Megaphone size={18} /> },
-    ...(isSuperAdmin
-      ? [{ name: 'Manajemen Admin', path: '/super-admin/accounts', icon: <Users size={18} /> }]
-      : [{ name: 'Aktifkan Super Admin', path: '/admin/super-admin', icon: <User size={18} /> }]),
+    ...(isSuperAdmin ? [{ name: 'Manajemen Admin', path: '/super-admin/accounts', icon: <Users size={18} /> }] : []),
   ];
 
   const handleChangePassword = async (event) => {

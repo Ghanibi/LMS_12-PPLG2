@@ -7,9 +7,11 @@ import { StudentAssessmentHeaderContext } from '../../components/StudentLayout';
 type Question = { id: number; question: string; options: Record<string, string>; order: number };
 type Payload = {
   exam: { id: number; title: string; type: string; description: string; subject: string; duration: number; max_score: number };
-  attempt: { id: number; score: number; max_score: number; submitted_at?: string };
+  attempt: { id: number; score: number; max_score: number; submitted_at?: string; current_question?: number; updated_at?: string };
   deadline: string;
   questions: Question[];
+  answers?: Record<number, string>;
+  unsure?: number[];
 };
 type SubmissionResult = { score: number; max_score: number };
 const headers = () => ({ Authorization: `Bearer ${localStorage.getItem('token')}` });
@@ -29,6 +31,7 @@ export default function StudentAssessmentAttempt() {
   const [warning, setWarning] = useState('');
   const [result, setResult] = useState<SubmissionResult | null>(null);
   const [timeExpired, setTimeExpired] = useState(false);
+  const [draftLoaded, setDraftLoaded] = useState(false);
   const [questionListOpen, setQuestionListOpen] = useState(false);
   const automaticSubmitStarted = useRef(false);
 
@@ -39,14 +42,35 @@ export default function StudentAssessmentAttempt() {
       .then((response) => {
         if (!alive) return;
         const data = response.data.data as Payload;
+        let savedLocal: { answers?: Record<number, string>; unsure?: number[]; current_question?: number; saved_at?: number } | null = null;
+        try { savedLocal = JSON.parse(localStorage.getItem(`sias-assessment-draft-${data.attempt.id}`) || 'null'); } catch { savedLocal = null; }
+        const localIsNewer = Boolean(savedLocal && (savedLocal.saved_at || 0) > (Date.parse(data.attempt.updated_at || '') || 0));
         setPayload(data);
+        setAnswers(localIsNewer ? (savedLocal?.answers || {}) : (data.answers || {}));
+        setUnsure(localIsNewer ? (savedLocal?.unsure || []) : (data.unsure || []));
+        setActiveIndex(Math.min(Math.max(localIsNewer ? (savedLocal?.current_question || 0) : (data.attempt.current_question || 0), 0), Math.max(data.questions.length - 1, 0)));
         setSeconds(Math.max(0, Math.ceil((new Date(data.deadline).getTime() - Date.now()) / 1000)));
         if (data.attempt.submitted_at) setResult({ score: data.attempt.score, max_score: data.attempt.max_score });
+        setDraftLoaded(true);
       })
       .catch((requestError: any) => { if (alive) setError(requestError.response?.data?.error || 'Gagal membuka penilaian.'); })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [id]);
+
+  useEffect(() => {
+    if (!payload || !draftLoaded || result) return undefined;
+    const draftKey = `sias-assessment-draft-${payload.attempt.id}`;
+    try { localStorage.setItem(draftKey, JSON.stringify({ answers, unsure, current_question: activeIndex, saved_at: Date.now() })); } catch { /* ignore */ }
+    const timeout = window.setTimeout(() => {
+      void axios.put(`/api/student/me/assessments/${id}/draft`, {
+        answers: Object.entries(answers).map(([question_id, answer]) => ({ question_id: Number(question_id), answer })),
+        unsure,
+        current_question: activeIndex,
+      }, { headers: headers() }).catch(() => {});
+    }, 250);
+    return () => window.clearTimeout(timeout);
+  }, [payload, draftLoaded, answers, unsure, activeIndex, result, id]);
 
   useEffect(() => {
     if (!payload || result) return undefined;
@@ -59,14 +83,14 @@ export default function StudentAssessmentAttempt() {
   const submitAnswers = async (automatic = false) => {
     if (!payload || busy || result) return;
     if (!automatic) {
-      const unansweredCount = payload.questions.filter((question) => !answers[question.id]).length;
-      if (unansweredCount > 0) {
-        setWarning('Masih ada yang belum di jawab nih.., cek lagi yaa!');
+      if (unsure.length > 0) {
+        setWarning('Masih ada yang ragu ragu nih.., cek lagi yaa!');
         setQuestionListOpen(true);
         return;
       }
-      if (unsure.some((questionId) => Boolean(answers[questionId]))) {
-        setWarning('Masih ada yang ragu ragu nih.., cek lagi yaa!');
+      const unansweredCount = payload.questions.filter((question) => !answers[question.id]).length;
+      if (unansweredCount > 0) {
+        setWarning('Masih ada yang belum di jawab nih.., cek lagi yaa!');
         setQuestionListOpen(true);
         return;
       }
@@ -80,9 +104,11 @@ export default function StudentAssessmentAttempt() {
     try {
       const response = await axios.post(`/api/student/me/assessments/${id}/submit`, {
         answers: Object.entries(answers).map(([question_id, answer]) => ({ question_id: Number(question_id), answer })),
+        unsure,
         auto_submit: automatic,
       }, { headers: headers() });
       setResult(response.data.data);
+      try { localStorage.removeItem(`sias-assessment-draft-${payload.attempt.id}`); } catch { /* ignore */ }
     } catch (requestError: any) {
       setError(requestError.response?.data?.error || (automatic ? 'Pengiriman otomatis gagal. Periksa koneksi internet.' : 'Jawaban gagal dikirim.'));
     } finally {
@@ -113,12 +139,12 @@ export default function StudentAssessmentAttempt() {
 
   const question = questions[activeIndex];
   const questionStatus = (item: Question) => {
-    if (unsure.includes(item.id) && answers[item.id]) return 'border-amber-400 bg-amber-400 text-amber-950';
+    if (unsure.includes(item.id)) return 'border-amber-400 bg-amber-300 text-amber-950';
     if (answers[item.id]) return 'border-emerald-600 bg-emerald-600 text-white';
     return 'border-gray-300 bg-white text-gray-700 hover:border-[#1C4D8D]';
   };
   const toggleUnsure = () => {
-    if (!question || !answers[question.id]) return;
+    if (!question) return;
     setWarning('');
     setUnsure((current) => current.includes(question.id) ? current.filter((questionId) => questionId !== question.id) : [...current, question.id]);
   };
@@ -136,7 +162,7 @@ export default function StudentAssessmentAttempt() {
     </section> : result ? <section className="my-auto rounded-2xl border border-emerald-100 bg-white p-8 text-center shadow-sm"><div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-emerald-50 text-emerald-600"><Check size={27}/></div><h2 className="mt-4 text-xl font-bold text-gray-800">Jawaban terkirim</h2><p className="mt-2 text-gray-600">Nilai kamu</p><p className="mt-1 text-3xl font-bold text-[#1C4D8D]">{result.score} <span className="text-lg text-gray-400">/ {result.max_score}</span></p><button onClick={() => navigate(exitPath)} className="mt-5 rounded-xl bg-[#1C4D8D] px-4 py-2.5 text-sm font-semibold text-white">{exitLabel}</button></section> : question ? <>
       {payload.exam.description && <p className="rounded-xl bg-blue-50 p-4 text-sm text-blue-900">{payload.exam.description}</p>}
       <article className="flex-1 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm sm:p-7">
-        <div className="flex flex-wrap items-center justify-between gap-3"><p className="rounded-full bg-[#EAF1FA] px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-[#1C4D8D]">Soal {activeIndex + 1} dari {questions.length}</p><button type="button" aria-pressed={unsure.includes(question.id)} onClick={toggleUnsure} disabled={!answers[question.id]} className={`rounded-full border px-4 py-2 text-xs font-semibold shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50 ${unsure.includes(question.id) ? 'border-amber-300 bg-amber-300 text-amber-950 shadow-amber-100' : 'border-gray-200 bg-white text-gray-600 hover:border-amber-300 hover:bg-amber-50'}`}>{unsure.includes(question.id) ? 'Ragu-ragu · aktif' : 'Tandai ragu-ragu'}</button></div>
+        <div className="flex flex-wrap items-center justify-between gap-3"><p className="rounded-full bg-[#EAF1FA] px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-[#1C4D8D]">Soal {activeIndex + 1} dari {questions.length}</p><button type="button" aria-pressed={unsure.includes(question.id)} onClick={toggleUnsure} className={`rounded-full border px-4 py-2 text-xs font-semibold shadow-sm transition ${unsure.includes(question.id) ? 'border-amber-300 bg-amber-300 text-amber-950 shadow-amber-100' : 'border-gray-200 bg-white text-gray-600 hover:border-amber-300 hover:bg-amber-50'}`}>{unsure.includes(question.id) ? 'Ragu-ragu · aktif' : 'Tandai ragu-ragu'}</button></div>
         <h2 className="mt-5 whitespace-pre-wrap text-base font-semibold leading-7 text-gray-800 sm:text-lg">{question.question}</h2>
         <div className="mt-5 space-y-3">{Object.entries(question.options).map(([key, value]) => <label key={key} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 text-sm transition sm:text-base ${answers[question.id] === key ? 'border-[#1C4D8D] bg-blue-50' : 'border-gray-200 hover:bg-gray-50'}`}><input type="radio" name={`question-${question.id}`} value={key} checked={answers[question.id] === key} onChange={() => { setAnswers((current) => ({ ...current, [question.id]: key })); setWarning(''); }} className="mt-1 accent-[#1C4D8D]"/><span className="font-bold text-[#1C4D8D]">{key}.</span><span className="whitespace-pre-wrap text-gray-700">{value}</span></label>)}</div>
       </article>

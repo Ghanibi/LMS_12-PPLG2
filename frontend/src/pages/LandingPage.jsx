@@ -96,7 +96,7 @@ export default function LandingPage() {
       </header>
 
       <div className="sias-intro sias-intro-delay mx-auto grid max-w-7xl grid-cols-2 gap-2 px-5 pb-2 sm:grid-cols-3 sm:px-8 lg:grid-cols-6 lg:px-12" aria-label="Fitur SIAS">
-        {quickFeatures.map(({ icon: Icon, label }) => <a key={label} href="#fitur" className="group flex items-center gap-2 rounded-xl border border-blue-100/80 bg-white/75 px-3 py-2.5 text-[11px] font-semibold text-slate-600 shadow-sm transition hover:-translate-y-0.5 hover:border-[#1C4D8D]/30 hover:text-[#1C4D8D] sm:px-3.5 sm:text-xs"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#F3E4C9] text-[#1C4D8D] transition group-hover:bg-[#1C4D8D] group-hover:text-white"><Icon size={14} /></span>{label}</a>)}
+        {quickFeatures.map(({ icon: Icon, label }) => <a key={label} href="#fitur" className="landing-quick-feature group flex items-center gap-2 rounded-xl border border-blue-100/80 bg-white/75 px-3 py-2.5 text-[11px] font-semibold text-slate-600 shadow-sm transition hover:-translate-y-0.5 hover:border-[#1C4D8D]/30 hover:text-[#1C4D8D] sm:px-3.5 sm:text-xs"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#F3E4C9] text-[#1C4D8D] transition group-hover:bg-[#1C4D8D] group-hover:text-white"><Icon size={14} /></span>{label}</a>)}
       </div>
 
       <main>
@@ -239,7 +239,7 @@ export default function LandingPage() {
         </section>
       </main>
 
-      <footer className="bg-[#412D15] text-white">
+      <footer className="sias-landing-footer bg-[#412D15] text-white">
         <div className="mx-auto grid max-w-7xl gap-10 px-5 py-12 sm:px-8 md:grid-cols-[1.2fr_0.8fr_1fr] md:gap-12 lg:px-12 lg:py-16">
           <div>
             <Link to="/" className="inline-flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#1C4D8D] text-sm font-black text-white">SI</span><span><span className="block text-sm font-extrabold tracking-[0.14em]">SIAS</span><span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-[0.15em] text-blue-200/60">SMK Citra Negara</span></span></Link>

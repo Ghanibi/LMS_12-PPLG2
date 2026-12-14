@@ -519,6 +519,21 @@ func GetStudentAssessment(c *gin.Context) {
 		c.JSON(http.StatusGone, gin.H{"error": "Waktu pengerjaan habis. Buka kembali halaman ini untuk melihat status jawaban."})
 		return
 	}
+	var draftResponses []models.ExamResponse
+	if err := config.DB.Where("attempt_id = ?", attempt.ID).Find(&draftResponses).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membaca jawaban tersimpan"})
+		return
+	}
+	draftAnswers := map[uint]string{}
+	draftUnsure := []uint{}
+	for _, response := range draftResponses {
+		if response.Answer != "" {
+			draftAnswers[response.ExamQuestionID] = response.Answer
+		}
+		if response.IsUnsure {
+			draftUnsure = append(draftUnsure, response.ExamQuestionID)
+		}
+	}
 	var questions []models.ExamQuestion
 	if err := config.DB.Where("exam_id = ?", exam.ID).Order("order_number asc").Find(&questions).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal mengambil soal"})
@@ -534,11 +549,100 @@ func GetStudentAssessment(c *gin.Context) {
 		}
 		safeQuestions = append(safeQuestions, gin.H{"id": q.ID, "question": q.Question, "options": options, "order": q.OrderNumber})
 	}
-	c.JSON(http.StatusOK, gin.H{"data": gin.H{"exam": studentExamJSON(exam), "attempt": attempt, "deadline": deadline, "questions": safeQuestions}})
+	c.JSON(http.StatusOK, gin.H{"data": gin.H{"exam": studentExamJSON(exam), "attempt": attempt, "deadline": deadline, "questions": safeQuestions, "answers": draftAnswers, "unsure": draftUnsure}})
 }
 
 func studentExamJSON(exam models.Exam) gin.H {
 	return gin.H{"id": exam.ID, "title": exam.Title, "type": exam.Type, "description": exam.Description, "subject": exam.ClassSubject.Subject.Name, "duration": exam.Duration, "start_time": exam.StartTime, "end_time": exam.EndTime, "max_score": exam.MaxScore}
+}
+
+func SaveStudentAssessmentDraft(c *gin.Context) {
+	student, err := currentStudent(c)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Data siswa tidak ditemukan"})
+		return
+	}
+	var exam models.Exam
+	if err := config.DB.Joins("JOIN class_subjects ON class_subjects.id = exams.class_subject_id").Where("exams.id = ? AND class_subjects.class_id = ? AND exams.is_published = ?", c.Param("id"), student.ClassID, true).First(&exam).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "Kuis/ujian tidak ditemukan untuk kelasmu"})
+		return
+	}
+	var attempt models.ExamAttempt
+	if err := config.DB.Where("exam_id = ? AND student_id = ?", exam.ID, student.ID).First(&attempt).Error; err != nil || attempt.SubmittedAt != nil {
+		c.JSON(http.StatusConflict, gin.H{"error": "Sesi pengerjaan tidak aktif"})
+		return
+	}
+	var input struct {
+		CurrentQuestion int `json:"current_question"`
+		Answers         []struct {
+			QuestionID uint   `json:"question_id"`
+			Answer     string `json:"answer"`
+		} `json:"answers"`
+		Unsure []uint `json:"unsure"`
+	}
+	if err := c.ShouldBindJSON(&input); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Format draft tidak valid"})
+		return
+	}
+	var questions []models.ExamQuestion
+	if err := config.DB.Where("exam_id = ?", exam.ID).Find(&questions).Error; err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal membaca soal"})
+		return
+	}
+	questionByID := make(map[uint]models.ExamQuestion, len(questions))
+	for _, question := range questions {
+		questionByID[question.ID] = question
+	}
+	answers := make(map[uint]string, len(input.Answers))
+	for _, item := range input.Answers {
+		question, ok := questionByID[item.QuestionID]
+		letter := strings.ToUpper(strings.TrimSpace(item.Answer))
+		if !ok || len(letter) != 1 || map[string]string{"A": question.OptionA, "B": question.OptionB, "C": question.OptionC, "D": question.OptionD, "E": question.OptionE}[letter] == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Ada jawaban draft yang tidak valid"})
+			return
+		}
+		answers[item.QuestionID] = letter
+	}
+	unsure := make(map[uint]bool, len(input.Unsure))
+	for _, id := range input.Unsure {
+		if _, ok := questionByID[id]; !ok {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Tanda ragu-ragu tidak valid"})
+			return
+		}
+		unsure[id] = true
+	}
+	if input.CurrentQuestion < 0 {
+		input.CurrentQuestion = 0
+	}
+	if len(questions) > 0 && input.CurrentQuestion >= len(questions) {
+		input.CurrentQuestion = len(questions) - 1
+	}
+	rows := make([]models.ExamResponse, 0, len(answers)+len(unsure))
+	for _, question := range questions {
+		answer, hasAnswer := answers[question.ID]
+		_, flagged := unsure[question.ID]
+		if !hasAnswer && !flagged {
+			continue
+		}
+		rows = append(rows, models.ExamResponse{AttemptID: attempt.ID, ExamQuestionID: question.ID, Answer: answer, IsUnsure: flagged})
+	}
+	err = config.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("attempt_id = ?", attempt.ID).Delete(&models.ExamResponse{}).Error; err != nil {
+			return err
+		}
+		if len(rows) > 0 {
+			if err := tx.CreateInBatches(&rows, 100).Error; err != nil {
+				return err
+			}
+		}
+		attempt.CurrentQuestion = input.CurrentQuestion
+		return tx.Save(&attempt).Error
+	})
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Draft gagal disimpan"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "Progres tersimpan"})
 }
 
 func SubmitStudentAssessment(c *gin.Context) {
@@ -567,7 +671,8 @@ func SubmitStudentAssessment(c *gin.Context) {
 		deadline = exam.EndTime
 	}
 	var input struct {
-		AutoSubmit bool `json:"auto_submit"`
+		AutoSubmit bool   `json:"auto_submit"`
+		Unsure     []uint `json:"unsure"`
 		Answers    []struct {
 			QuestionID uint   `json:"question_id"`
 			Answer     string `json:"answer"`
@@ -575,6 +680,10 @@ func SubmitStudentAssessment(c *gin.Context) {
 	}
 	if err := c.ShouldBindJSON(&input); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "Format jawaban tidak valid"})
+		return
+	}
+	if !input.AutoSubmit && len(input.Unsure) > 0 {
+		c.JSON(http.StatusConflict, gin.H{"error": "Masih ada yang ragu ragu nih.., cek lagi yaa!"})
 		return
 	}
 	if now.After(deadline) && (!input.AutoSubmit || now.After(deadline.Add(30*time.Second))) {
@@ -616,11 +725,18 @@ func SubmitStudentAssessment(c *gin.Context) {
 		score += earned
 		responses = append(responses, models.ExamResponse{AttemptID: attempt.ID, ExamQuestionID: question.ID, Answer: letter, IsCorrect: correct, Score: earned})
 	}
+	if !input.AutoSubmit && len(seen) < len(questions) {
+		c.JSON(http.StatusConflict, gin.H{"error": "Masih ada yang belum di jawab nih.., cek lagi yaa!"})
+		return
+	}
 	submitted := time.Now()
 	attempt.Score = score
 	attempt.MaxScore = exam.MaxScore
 	attempt.SubmittedAt = &submitted
 	err = config.DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("attempt_id = ?", attempt.ID).Delete(&models.ExamResponse{}).Error; err != nil {
+			return err
+		}
 		if len(responses) > 0 {
 			if err := tx.CreateInBatches(&responses, 100).Error; err != nil {
 				return err

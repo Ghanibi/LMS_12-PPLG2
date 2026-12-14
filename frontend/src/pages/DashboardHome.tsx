@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { Users, GraduationCap, BookOpen, FileText, Award, Bell, Clock } from 'lucide-react';
+import { Users, GraduationCap, BookOpen, FileText, Award } from 'lucide-react';
 
 export default function DashboardHome() {
   let currentUser: any = {};
@@ -94,19 +94,8 @@ export default function DashboardHome() {
         </div>
       </div>
 
-      {/* Grid Bagian Bawah: Grafik & Kalender / Notifikasi */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Grafik Aktivitas */}
-        <div className="lg:col-span-2 bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
-          <div className="flex justify-between items-center">
-            <h4 className="font-bold text-gray-800 text-sm">Grafik Aktivitas Sekolah</h4>
-            <span className="text-xs text-gray-400">Semester Ganjil</span>
-          </div>
-          <div className="h-64 flex items-center justify-center bg-gray-50 rounded-xl border border-dashed border-gray-200 text-gray-400 text-xs">
-            [Visualisasi Grafik Statistik Bulanan]
-          </div>
-        </div>
-
+      {/* Kalender Akademik */}
+      <div className="grid grid-cols-1 gap-6">
         {/* Kalender Akademik */}
         <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm space-y-4">
           <h4 className="font-bold text-gray-800 text-sm">Kalender Akademik</h4>

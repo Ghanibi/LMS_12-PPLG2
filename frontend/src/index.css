@@ -99,6 +99,14 @@ html.dark [class~="bg-[#F3E4C9]"] { background-color: #1F150C !important; }
 html.dark [class~="bg-[#BFA28C]"] { background-color: #412D15 !important; }
 html.dark [class~="bg-[#A98B76]"] { background-color: #412D15 !important; }
 html.dark [class~="text-[#412D15]"] { color: #F3E4C9 !important; }
+html.dark .landing-quick-feature { background-color: #2A1E13 !important; color: #F3E4C9 !important; border-color: #594020 !important; }
+html.dark .landing-quick-feature > span { background-color: #412D15 !important; color: #F3E4C9 !important; }
+html.dark .landing-quick-feature:hover { background-color: #342719 !important; }
+html.dark .sias-landing-footer [class*="text-blue-"] { color: #D8C7B7 !important; }
+html.dark .sias-landing-footer [class*="bg-[#1C4D8D]"] { background-color: #412D15 !important; }
+html.dark [class~="bg-red-50"] { background-color: #412D15 !important; }
+html.dark [class~="bg-red-100"] { background-color: #553b1c !important; }
+html.dark [class*="hover:bg-red-"]:hover { background-color: #553b1c !important; }
 html.dark [class~="text-[#765b48]"], html.dark [class~="text-[#624a38]"], html.dark [class~="text-[#80644f]"] { color: #BFA28C !important; }
 html.dark [class~="border-[#BFA28C]"], html.dark [class~="border-[#A98B76]"] { border-color: #594020 !important; }
 html.dark [class*="text-[#2C69AC]"] { color: #BFA28C !important; }

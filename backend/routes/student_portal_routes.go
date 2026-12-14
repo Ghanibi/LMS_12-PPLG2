@@ -14,6 +14,7 @@ func StudentPortalRoutes(router *gin.Engine) {
 	portal.POST("/submissions/:assignmentID", controllers.SubmitStudentAssignment)
 	portal.GET("/assessments", controllers.GetStudentAssessments)
 	portal.GET("/assessments/:id", controllers.GetStudentAssessment)
+	portal.PUT("/assessments/:id/draft", controllers.SaveStudentAssessmentDraft)
 	portal.POST("/assessments/:id/submit", controllers.SubmitStudentAssessment)
 
 	files := router.Group("/api/student/me/submissions/files")
