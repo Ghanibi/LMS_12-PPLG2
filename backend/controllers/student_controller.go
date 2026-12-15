@@ -80,7 +80,11 @@ func CreateStudent(c *gin.Context) {
 		return
 	}
 	if nisTakenByOther(input.NIS, 0) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "NIS/NISN sudah terdaftar"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "NIS sudah terdaftar"})
+		return
+	}
+	if input.NISN != "" && nisnTakenByOther(input.NISN, 0) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "NISN sudah terdaftar"})
 		return
 	}
 	if len(input.Password) < 6 {
@@ -167,7 +171,11 @@ func UpdateStudent(c *gin.Context) {
 		return
 	}
 	if input.NIS != "" && nisTakenByOther(input.NIS, student.ID) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "NIS/NISN sudah terdaftar"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "NIS sudah terdaftar"})
+		return
+	}
+	if input.NISN != "" && nisnTakenByOther(input.NISN, student.ID) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "NISN sudah terdaftar"})
 		return
 	}
 	if input.Password != "" && len(input.Password) < 6 {

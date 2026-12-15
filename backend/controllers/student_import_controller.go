@@ -16,8 +16,8 @@ import (
 )
 
 type studentImportRow struct {
-	Name, Email, Password, NISN, ClassName, Gender, Phone, Address string
-	ClassID                                                        uint
+	Name, Email, Password, NIS, NISN, ClassName, Gender, Phone, Address string
+	ClassID                                                             uint
 }
 
 // ImportStudentsCSV validates the whole CSV first, then creates every account
@@ -55,7 +55,7 @@ func ImportStudentsCSV(c *gin.Context) {
 		key := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(header, "\ufeff")))
 		columns[key] = i
 	}
-	for _, key := range []string{"nama", "email", "password", "nisn", "kelas"} {
+	for _, key := range []string{"nama", "email", "password", "nis", "nisn", "kelas"} {
 		if _, ok := columns[key]; !ok {
 			c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Kolom wajib '%s' tidak ditemukan", key)})
 			return
@@ -80,7 +80,7 @@ func ImportStudentsCSV(c *gin.Context) {
 	}
 
 	rows := make([]studentImportRow, 0, len(records)-1)
-	emailsInFile, nisnsInFile := map[string]bool{}, map[string]bool{}
+	emailsInFile, nissesInFile, nisnsInFile := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for index, raw := range records[1:] {
 		line := index + 2
 		if len(raw) == 1 && strings.TrimSpace(raw[0]) == "" {
@@ -88,11 +88,11 @@ func ImportStudentsCSV(c *gin.Context) {
 		}
 		item := studentImportRow{
 			Name: value(raw, "nama"), Email: value(raw, "email"), Password: value(raw, "password"),
-			NISN: value(raw, "nisn"), ClassName: value(raw, "kelas"), Gender: value(raw, "jenis_kelamin"),
+			NIS: value(raw, "nis"), NISN: value(raw, "nisn"), ClassName: value(raw, "kelas"), Gender: value(raw, "jenis_kelamin"),
 			Phone: value(raw, "no_hp"), Address: value(raw, "alamat"),
 		}
-		if item.Name == "" || item.Email == "" || item.Password == "" || item.NISN == "" || item.ClassName == "" {
-			c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Baris %d: nama, email, password, nisn, dan kelas wajib diisi", line)})
+		if item.Name == "" || item.Email == "" || item.Password == "" || item.NIS == "" || item.NISN == "" || item.ClassName == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Baris %d: nama, email, password, nis, nisn, dan kelas wajib diisi", line)})
 			return
 		}
 		parsedEmail, emailErr := mail.ParseAddress(item.Email)
@@ -108,8 +108,8 @@ func ImportStudentsCSV(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Baris %d: password maksimal 72 byte", line)})
 			return
 		}
-		limits := map[string]int{"nama": 100, "email": 150, "nisn": 30, "no_hp": 20, "alamat": 255}
-		fields := map[string]string{"nama": item.Name, "email": item.Email, "nisn": item.NISN, "no_hp": item.Phone, "alamat": item.Address}
+		limits := map[string]int{"nama": 100, "email": 150, "nis": 30, "nisn": 30, "no_hp": 20, "alamat": 255}
+		fields := map[string]string{"nama": item.Name, "email": item.Email, "nis": item.NIS, "nisn": item.NISN, "no_hp": item.Phone, "alamat": item.Address}
 		for key, field := range fields {
 			if utf8.RuneCountInString(field) > limits[key] {
 				c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Baris %d: kolom %s terlalu panjang (maksimal %d karakter)", line, key, limits[key])})
@@ -131,16 +131,20 @@ func ImportStudentsCSV(c *gin.Context) {
 			c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Baris %d: kelas '%s' tidak ditemukan. Isi kolom kelas dengan nama kelas yang terdaftar.", line, item.ClassName)})
 			return
 		}
-		emailKey, nisnKey := strings.ToLower(item.Email), strings.ToLower(item.NISN)
+		emailKey, nisKey, nisnKey := strings.ToLower(item.Email), strings.ToLower(item.NIS), strings.ToLower(item.NISN)
 		if emailsInFile[emailKey] {
 			c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Baris %d: email duplikat (%s)", line, item.Email)})
+			return
+		}
+		if nissesInFile[nisKey] {
+			c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Baris %d: NIS duplikat (%s)", line, item.NIS)})
 			return
 		}
 		if nisnsInFile[nisnKey] {
 			c.JSON(http.StatusBadRequest, gin.H{"error": fmt.Sprintf("Baris %d: NISN duplikat (%s)", line, item.NISN)})
 			return
 		}
-		emailsInFile[emailKey], nisnsInFile[nisnKey] = true, true
+		emailsInFile[emailKey], nissesInFile[nisKey], nisnsInFile[nisnKey] = true, true, true
 		rows = append(rows, item)
 	}
 	if len(rows) == 0 {
@@ -158,10 +162,10 @@ func ImportStudentsCSV(c *gin.Context) {
 		return
 	}
 	if err := config.DB.Model(&models.Student{}).Pluck("nis", &existingNIS).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memeriksa NISN siswa"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Gagal memeriksa NIS siswa"})
 		return
 	}
-	usedEmails, usedNISNs := map[string]bool{}, map[string]bool{}
+	usedEmails, usedNIS, usedNISNs := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, value := range existingEmails {
 		usedEmails[strings.ToLower(value)] = true
 	}
@@ -169,11 +173,15 @@ func ImportStudentsCSV(c *gin.Context) {
 		usedNISNs[strings.ToLower(value)] = true
 	}
 	for _, value := range existingNIS {
-		usedNISNs[strings.ToLower(value)] = true
+		usedNIS[strings.ToLower(value)] = true
 	}
 	for _, item := range rows {
 		if usedEmails[strings.ToLower(item.Email)] {
 			c.JSON(http.StatusConflict, gin.H{"error": "Email sudah digunakan: " + item.Email})
+			return
+		}
+		if usedNIS[strings.ToLower(item.NIS)] {
+			c.JSON(http.StatusConflict, gin.H{"error": "NIS sudah terdaftar: " + item.NIS})
 			return
 		}
 		if usedNISNs[strings.ToLower(item.NISN)] {
@@ -204,7 +212,7 @@ func ImportStudentsCSV(c *gin.Context) {
 		if gender == "" {
 			gender = "Laki-laki"
 		}
-		student := models.Student{UserID: user.ID, NIS: item.NISN, NISN: item.NISN, Gender: gender, ClassID: item.ClassID, Phone: item.Phone, Address: item.Address}
+		student := models.Student{UserID: user.ID, NIS: item.NIS, NISN: item.NISN, Gender: gender, ClassID: item.ClassID, Phone: item.Phone, Address: item.Address}
 		if err := tx.Create(&student).Error; err != nil {
 			tx.Rollback()
 			c.JSON(http.StatusConflict, gin.H{"error": "Impor dibatalkan karena data siswa gagal dibuat: " + err.Error()})

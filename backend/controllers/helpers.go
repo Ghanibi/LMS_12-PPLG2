@@ -47,6 +47,16 @@ func nisTakenByOther(nis string, exceptStudentID uint) bool {
 	return count > 0
 }
 
+func nisnTakenByOther(nisn string, exceptStudentID uint) bool {
+	var count int64
+	q := config.DB.Model(&models.Student{}).Where("nisn = ?", nisn)
+	if exceptStudentID != 0 {
+		q = q.Where("id <> ?", exceptStudentID)
+	}
+	q.Count(&count)
+	return count > 0
+}
+
 // currentRole mengambil role pengguna yang sedang login dari context JWT.
 func currentRole(c *gin.Context) string {
 	if v, ok := c.Get("role"); ok {

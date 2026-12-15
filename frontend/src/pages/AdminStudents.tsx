@@ -18,7 +18,7 @@ export default function AdminStudents() {
   const [isEditMode, setIsEditMode] = useState<boolean>(false);
   const [currentId, setCurrentId] = useState<number | null>(null);
   const [formData, setFormData] = useState({
-    Name: '', Email: '', Password: '', NIS: '', Gender: 'Laki-laki', ClassID: ''
+    Name: '', Email: '', Password: '', NIS: '', NISN: '', Gender: 'Laki-laki', ClassID: ''
   });
   
   // State error per field
@@ -85,7 +85,7 @@ export default function AdminStudents() {
     setIsEditMode(false);
     setShowPassword(false);
     setFormErrors({});
-    setFormData({ Name: '', Email: '', Password: '', NIS: '', Gender: 'Laki-laki', ClassID: '' });
+    setFormData({ Name: '', Email: '', Password: '', NIS: '', NISN: '', Gender: 'Laki-laki', ClassID: '' });
     setAttachmentFiles([]);
     setIsModalOpen(true);
   };
@@ -101,7 +101,8 @@ export default function AdminStudents() {
       Name: student.user?.Name || student.Name || '', 
       Email: student.user?.Email || student.Email || '',
       Password: '',
-      NIS: student.nisn || student.nis || student.NIS || '',
+      NIS: student.nis || student.NIS || '',
+      NISN: student.nisn || student.NISN || '',
       Gender: student.gender || student.Gender || 'Laki-laki',
       ClassID: student.class_id || student.ClassID ? String(student.class_id || student.ClassID) : ''
     });
@@ -121,7 +122,7 @@ export default function AdminStudents() {
         name: formData.Name,
         email: formData.Email || `${formData.NIS}@school.com`,
         nis: formData.NIS,
-        nisn: formData.NIS,
+        nisn: formData.NISN,
         gender: formData.Gender,
         class_id: Number(formData.ClassID)
       };
@@ -144,8 +145,10 @@ export default function AdminStudents() {
 
       if (lowerErr.includes('email')) {
         newErrors.Email = '(Email ini sudah terpakai)';
-      } else if (lowerErr.includes('nis') || lowerErr.includes('nisn')) {
-        newErrors.NIS = '(NISN ini sudah terdaftar)';
+      } else if (lowerErr.includes('nisn')) {
+        newErrors.NISN = '(NISN ini sudah terdaftar)';
+      } else if (lowerErr.includes('nis')) {
+        newErrors.NIS = '(NIS ini sudah terdaftar)';
       } else {
         newErrors.General = errMsg;
       }
@@ -167,8 +170,10 @@ export default function AdminStudents() {
 
   const filteredStudents = students.filter(s => {
     const name = s.user?.Name || s.Name || '';
-    const nisn = s.nisn || s.nis || s.NIS || '';
-    return name.toLowerCase().includes(search.toLowerCase()) || nisn.toLowerCase().includes(search.toLowerCase());
+    const nis = s.nis || s.NIS || '';
+    const nisn = s.nisn || s.NISN || '';
+    const query = search.toLowerCase();
+    return name.toLowerCase().includes(query) || nis.toLowerCase().includes(query) || nisn.toLowerCase().includes(query);
   });
 
   return (
@@ -192,7 +197,7 @@ export default function AdminStudents() {
       <div onDragOver={(event) => { event.preventDefault(); setDraggingCSV(true); }} onDragLeave={() => setDraggingCSV(false)} onDrop={(event) => { event.preventDefault(); setDraggingCSV(false); void importStudents(event.dataTransfer.files?.[0]); }} className={`rounded-2xl border-2 border-dashed p-4 transition ${draggingCSV ? 'border-[#1C4D8D] bg-blue-50' : 'border-gray-200 bg-white'}`}>
         <div className="flex items-start gap-3">
           <span className="rounded-xl bg-blue-50 p-2 text-[#1C4D8D]"><FileSpreadsheet size={18} /></span>
-          <div className="min-w-0 flex-1"><p className="text-sm font-semibold text-gray-700">Import data siswa dari CSV</p><p className="mt-1 text-xs leading-5 text-gray-500">Drop file CSV di sini atau klik Import CSV. Maksimal 500 siswa per file; seluruh data diperiksa dahulu dan akan dibatalkan semua jika ada baris bermasalah. Isi kelas dengan nama yang terdaftar, password minimal 6 karakter, dan jenis kelamin Laki-laki atau Perempuan.</p>
+          <div className="min-w-0 flex-1"><p className="text-sm font-semibold text-gray-700">Import data siswa dari CSV</p><p className="mt-1 text-xs leading-5 text-gray-500">Drop file CSV di sini atau klik Import CSV. Maksimal 500 siswa per file; seluruh data diperiksa dahulu dan akan dibatalkan semua jika ada baris bermasalah. Kolom NIS dan NISN wajib diisi; isi kelas dengan nama yang terdaftar, password minimal 6 karakter, dan jenis kelamin Laki-laki atau Perempuan.</p>
             <a href="/templates/format_import_siswa.csv" download className="mt-1 inline-block text-xs font-semibold text-[#1C4D8D] hover:underline">Unduh format CSV kosong</a>
             {importMessage && <p role="status" className={`mt-2 text-xs font-semibold ${['gagal','tidak','duplikat','sudah','wajib','maksimal','harus','dibatalkan','bentrok','invalid','tidak ditemukan'].some((word) => importMessage.toLowerCase().includes(word)) ? 'text-red-600' : 'text-emerald-700'}`}>{importMessage}</p>}
           </div>
@@ -207,7 +212,7 @@ export default function AdminStudents() {
             </span>
             <input
               type="text"
-              placeholder="Cari nama atau NISN..."
+              placeholder="Cari nama, NIS, atau NISN..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="w-full pl-9 pr-4 py-1.5 bg-gray-50 border border-gray-200 rounded-lg text-xs focus:outline-none focus:border-[#1C4D8D]"
@@ -223,6 +228,7 @@ export default function AdminStudents() {
                 <th className="py-3 px-6 whitespace-nowrap">No</th>
                 <th className="py-3 px-6 whitespace-nowrap">Nama Lengkap</th>
                 <th className="py-3 px-6 whitespace-nowrap">Email</th>
+                <th className="py-3 px-6 whitespace-nowrap">NIS</th>
                 <th className="py-3 px-6 whitespace-nowrap">NISN</th>
                 <th className="py-3 px-6 whitespace-nowrap">Kelas</th>
                 <th className="py-3 px-6 whitespace-nowrap">Jenis Kelamin</th>
@@ -231,14 +237,15 @@ export default function AdminStudents() {
             </thead>
             <tbody className="divide-y divide-gray-100 text-xs text-gray-700">
               {loading ? (
-                <tr><td colSpan={7} className="text-center py-8 text-gray-400">Memuat data siswa...</td></tr>
+                <tr><td colSpan={8} className="text-center py-8 text-gray-400">Memuat data siswa...</td></tr>
               ) : filteredStudents.length === 0 ? (
-                <tr><td colSpan={7} className="text-center py-8 text-gray-400">Tidak ada data siswa ditemukan.</td></tr>
+                <tr><td colSpan={8} className="text-center py-8 text-gray-400">Tidak ada data siswa ditemukan.</td></tr>
               ) : (
                 filteredStudents.map((student, index) => {
                   const studentName = student.user?.Name || student.Name || 'Tanpa Nama';
                   const studentEmail = student.user?.Email || student.Email || '-';
-                  const studentNisn = student.nisn || student.nis || student.NIS || '-';
+                  const studentNis = student.nis || student.NIS || '-';
+                  const studentNisn = student.nisn || student.NISN || '-';
                   const studentClass = student.class?.Name || student.Class?.Name || 'Belum ada kelas';
                   const studentGender = student.gender || student.Gender || '-';
                   const rowKey = student.id || student.ID || index;
@@ -248,6 +255,7 @@ export default function AdminStudents() {
                       <td className="py-3.5 px-6 font-medium text-gray-400 whitespace-nowrap">{index + 1}</td>
                       <td className="py-3.5 px-6 font-bold text-gray-800 whitespace-nowrap">{studentName}</td>
                       <td className="py-3.5 px-6 text-gray-500 whitespace-nowrap">{studentEmail}</td>
+                      <td className="py-3.5 px-6 text-gray-500 whitespace-nowrap">{studentNis}</td>
                       <td className="py-3.5 px-6 text-gray-500 whitespace-nowrap">{studentNisn}</td>
                       <td className="py-3.5 px-6 font-medium text-[#1C4D8D] whitespace-nowrap">{studentClass}</td>
                       <td className="py-3.5 px-6 text-gray-500 whitespace-nowrap">{studentGender}</td>
@@ -332,13 +340,25 @@ export default function AdminStudents() {
 
               <div>
                 <label className="block text-xs font-semibold text-gray-600 mb-1">
-                  NISN
+                  NIS
                   {formErrors.NIS && <span className="text-red-500 font-medium ml-1">{formErrors.NIS}</span>}
                 </label>
                 <input
                   type="text" required value={formData.NIS}
                   onChange={(e) => setFormData({ ...formData, NIS: e.target.value })}
                   className={`w-full px-3.5 py-2 border rounded-xl text-xs focus:outline-none focus:border-[#1C4D8D] ${formErrors.NIS ? 'border-red-400 bg-red-50/30' : 'border-gray-200'}`}
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-600 mb-1">
+                  NISN
+                  {formErrors.NISN && <span className="text-red-500 font-medium ml-1">{formErrors.NISN}</span>}
+                </label>
+                <input
+                  type="text" required value={formData.NISN}
+                  onChange={(e) => setFormData({ ...formData, NISN: e.target.value })}
+                  className={`w-full px-3.5 py-2 border rounded-xl text-xs focus:outline-none focus:border-[#1C4D8D] ${formErrors.NISN ? 'border-red-400 bg-red-50/30' : 'border-gray-200'}`}
                 />
               </div>
 
