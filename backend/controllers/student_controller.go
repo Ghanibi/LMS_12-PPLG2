@@ -15,7 +15,7 @@ type CreateStudentInput struct {
 	Email    string `json:"email" binding:"required,email"`
 	Password string `json:"password"`
 	NIS      string `json:"nis" binding:"required"`
-	NISN     string `json:"nisn"`
+	NISN     string `json:"nisn" binding:"required"`
 	Gender   string `json:"gender"`
 	ClassID  uint   `json:"class_id" binding:"required"`
 	Phone    string `json:"phone"`
